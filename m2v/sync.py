@@ -296,7 +296,10 @@ class Syncer:
                 log.info("auto-done %s (priority %d, %d days grace)", task["title"], priority, grace)
                 self.stats["autodone"] += 1
                 if not self.dry:
-                    self.vik.update_task({**task, "done": True})
+                    try:
+                        self.vik.update_task({**task, "done": True})
+                    except Exception as exc:
+                        log.warning("auto-done failed for task %d: %s", task["id"], exc)
 
     def categorize(self, events: dict[int, dict]) -> None:
         """Give every task without a category label one, picked by the AI model.
