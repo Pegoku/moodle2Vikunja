@@ -99,3 +99,15 @@ docker run -d --restart unless-stopped --env-file .env moodle2vikunja
 
 Course/site events (video classes, term start/end, ...) have nothing to submit,
 so they are never marked done automatically.
+
+### Auto-done for overdue tasks
+
+Tasks that stay past their due date without being completed are automatically
+marked as done after a grace period, based on their priority:
+
+| Priority | Grace period | Default |
+|----------|-------------|---------|
+| Medium (2) or lower | `AUTODONE_DAYS_MEDIUM` | 2 days |
+| High (3) or higher  | `AUTODONE_DAYS_HIGH`   | 5 days |
+
+Set either value to `0` to disable auto-done for that tier.

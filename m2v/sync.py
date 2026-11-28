@@ -2,7 +2,7 @@ import hashlib
 import html
 import logging
 import re
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 
 from .classify import CATEGORY_MARKER, Classifier, describe
 from .config import Config
@@ -124,7 +124,7 @@ class Syncer:
         self.dry = dry_run
         self.recategorize = recategorize
         self.stats = dict(created=0, updated=0, done=0, graded=0, deleted=0, restored=0, relabelled=0, categorized=0,
-                          dropped=0)
+                          dropped=0, autodone=0)
 
     def run(self) -> dict:
         cfg = self.cfg
@@ -185,6 +185,8 @@ class Syncer:
                 self.sync_event(ev, task, pending=False)
             else:
                 self.handle_missing(task)
+
+        self.auto_done()
 
         if cfg.openai_api_key:
             try:
@@ -267,6 +269,34 @@ class Syncer:
         if activity_key(ev["url"]) in self.grades:
             return True
         return self.moodle.activity_state(ev["url"]).done
+
+    def auto_done(self) -> None:
+        """Mark overdue tasks as done based on priority and how long they've been past due.
+
+        Medium priority (2) or lower: marked done after AUTODONE_DAYS_MEDIUM days past due.
+        High priority (3) or higher: marked done after AUTODONE_DAYS_HIGH days past due.
+        """
+        days_medium = self.cfg.autodone_days_medium
+        days_high = self.cfg.autodone_days_high
+        if days_medium <= 0 and days_high <= 0:
+            return
+        now = datetime.now(timezone.utc)
+        for task in self.vik.tasks(self.project_id):
+            if task["done"] or STRIKE in task["title"]:
+                continue
+            due = parse_iso(task.get("due_date"))
+            if due is None:
+                continue
+            due_dt = datetime.fromtimestamp(due, timezone.utc)
+            priority = task.get("priority") or 0  # 0=unset, 1=low, 2=medium, 3=high, 4=urgent
+            grace = days_high if priority >= 3 else days_medium
+            if grace <= 0:
+                continue
+            if now > due_dt + timedelta(days=grace):
+                log.info("auto-done %s (priority %d, %d days grace)", task["title"], priority, grace)
+                self.stats["autodone"] += 1
+                if not self.dry:
+                    self.vik.update_task({**task, "done": True})
 
     def categorize(self, events: dict[int, dict]) -> None:
         """Give every task without a category label one, picked by the AI model.

@@ -34,6 +34,8 @@ class Config:
     openai_model: str
     openai_base_url: str
     categories: list[str]
+    autodone_days_medium: int
+    autodone_days_high: int
 
     @classmethod
     def from_env(cls) -> "Config":
@@ -59,6 +61,8 @@ class Config:
             openai_base_url=os.environ.get("OPENAI_BASE_URL", "https://api.openai.com/v1").strip(),
             categories=[c.strip() for c in os.environ.get(
                 "AI_CATEGORIES", "Task,Quiz,Exam,Video Call,Milestone").split(",") if c.strip()],
+            autodone_days_medium=int(os.environ.get("AUTODONE_DAYS_MEDIUM", "2")),
+            autodone_days_high=int(os.environ.get("AUTODONE_DAYS_HIGH", "5")),
         )
         if not cfg.vikunja_token and not (cfg.vikunja_username and cfg.vikunja_password):
             raise SystemExit("set VIKUNJA_TOKEN or VIKUNJA_USERNAME + VIKUNJA_PASSWORD")
