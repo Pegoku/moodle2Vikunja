@@ -282,7 +282,7 @@ class Syncer:
             return
         now = datetime.now(timezone.utc)
         for task in self.vik.tasks(self.project_id):
-            if task["done"] or STRIKE in task["title"]:
+            if task["done"]:
                 continue
             due = parse_iso(task.get("due_date"))
             if due is None:
